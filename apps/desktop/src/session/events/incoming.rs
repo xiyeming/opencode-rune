@@ -44,6 +44,9 @@ pub(crate) fn poll(s: &mut App, tx: &mut Tx) -> bool {
                 let mut moved = false;
                 if e.ty == "session.deleted" && let Some(id) = e.data["sessionID"].as_str() {
                     let server = crate::servers::runtime::active(s).clone();
+                    // Drop Home's selected-project session cache too, so the deleted row leaves
+                    // the list (no server event otherwise invalidates it).
+                    s.kernel.slots.get_mut(&crate::home_search::HOME_SEARCH).project_sessions.invalidate();
                     s.close_browser_tabs_for_session(id);
                     crate::session_menu::unread::set(s, &server, id, false);
                     crate::session_menu::preferences::forget(s, &server, id);

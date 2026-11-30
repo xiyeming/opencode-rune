@@ -50,6 +50,9 @@ pub enum State {
 
 pub enum Event {
     LeftHome,
+    /// The cached sessions may be stale (a session was deleted, say): keep showing them and
+    /// refetch on the next `Synced`, like `LeftHome` but without leaving Home.
+    Invalidate,
     Synced { target: Option<Target>, connected: bool },
     Resolved { attempt: Attempt, sessions: Option<Vec<SessionInfo>> },
 }
@@ -62,7 +65,7 @@ pub enum Effect {
 impl State {
     pub fn step(&mut self, seq: &mut Seq, event: Event) -> Effects<Effect> {
         match event {
-            Event::LeftHome => match std::mem::take(self) {
+            Event::LeftHome | Event::Invalidate => match std::mem::take(self) {
                 State::Loaded { target, sessions } | State::Stale { target, sessions } => {
                     *self = State::Stale { target, sessions };
                     Effects::none()
@@ -198,6 +201,17 @@ impl Default for ProjectSessions {
 impl ProjectSessions {
     pub fn set_waker(&mut self, waker: Waker) {
         self.fetch = Latest::new(waker);
+    }
+
+    /// Drops the cache to Stale so the next Home poll refetches it. A session delete needs
+    /// this: no server event otherwise invalidates the selected project's session cache, so a
+    /// deleted session's row would linger on Home until a reconnect or project switch.
+    pub fn invalidate(&mut self) {
+        for effect in self.state.step(&mut self.seq, Event::Invalidate) {
+            if let Effect::Cancel = effect {
+                self.fetch.cancel();
+            }
+        }
     }
 
     pub fn sessions_for(&self, scope: &str) -> &[SessionInfo] {
