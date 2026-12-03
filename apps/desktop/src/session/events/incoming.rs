@@ -54,6 +54,9 @@ pub(crate) fn poll(s: &mut App, tx: &mut Tx) -> bool {
                 let mut moved = false;
                 if e.ty == "session.deleted" && let Some(id) = e.data["sessionID"].as_str() {
                     let server = crate::servers::runtime::active(s).clone();
+                    // PI-PATCH: drop Home's selected-project session cache so the deleted row
+                    // leaves the list (no server event otherwise invalidates it).
+                    s.kernel.slots.get_mut(&crate::home_search::HOME_SEARCH).project_sessions.invalidate(&server);
                     if let Some(archive) = s.sidebar_inbox.archives.get_mut(&server) {
                         archive.list.retain(|a| a.id != id && !e.done.deleted.iter().any(|d| d == &a.id));
                     }

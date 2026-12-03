@@ -19,6 +19,8 @@ export type Env = {
     changes: Live<any>,
     -- The sidebar's filter.
     filter: Editor,
+    -- PI-PATCH: the launcher instance whose query the filter was last seeded with.
+    seededQueryFor: string?,
 }
 
 local function isLauncher(id: string): boolean
@@ -153,6 +155,15 @@ end
 
 function panel.wide(env: Env, view: View, props: PanelProps): ui.Node
     local id = props.instance or panel.OPEN
+    -- PI-PATCH: a launcher instance may carry the clicked link's query (`file:open:<query>`,
+    -- from Rust `open_file_picker`): prefill the filter once per instance. The port split
+    -- Desktop's one filter into this editor and Rust's `FilesPane.filter`, so the Rust-side
+    -- prefill never showed here (upstream fix pending).
+    local queryArg = string.match(id, `^{panel.OPEN}:(.+)$`)
+    if queryArg and env.seededQueryFor ~= id then
+        env.seededQueryFor = id
+        env.filter:SetText(queryArg)
+    end
     local path = panel.path(id)
     local launcher = path == nil
     local tree = env.Workspace:OpenTree(props.directory)
