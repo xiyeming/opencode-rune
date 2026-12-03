@@ -396,6 +396,7 @@ const ROWS: &[Row] = &[
     (Page::General, "settings-fold-user-messages", key!("settings.timeline.row.foldUserMessages.title"), TIMELINE, Some(key!("settings.timeline.row.foldUserMessages.description")), "fold collapse long messages prompts read more"),
     (Page::General, "settings-show-turn-diffs", key!("settings.timeline.row.turnDiffs.title"), TIMELINE, Some(key!("settings.timeline.row.turnDiffs.description")), ""),
     (Page::General, "settings-wrap-code-blocks", key!("settings.timeline.row.wrapCodeBlocks.title"), TIMELINE, Some(key!("settings.timeline.row.wrapCodeBlocks.description")), "code wrap lines horizontal scroll"),
+    (Page::General, "settings-scroll-to-bottom-on-submit", key!("rune.settings.timeline.row.scrollToBottomOnSubmit.title"), TIMELINE, Some(key!("rune.settings.timeline.row.scrollToBottomOnSubmit.description")), "scroll bottom jump submit send stay in place"),
     #[cfg(not(target_arch = "wasm32"))]
     (Page::General, "settings-file-links", key!("rune.settings.timeline.row.fileLinks.title"), TIMELINE, Some(key!("rune.settings.timeline.row.fileLinks.description")), "file link click open reveal finder explorer folder side panel viewer"),
     (Page::General, "settings-show-custom-agents", key!("settings.general.row.showCustomAgents.title"), Some(key!("settings.general.section.general")), None, ""),
@@ -411,6 +412,7 @@ const ROWS: &[Row] = &[
     (Page::Experimental, "settings-question-composer", key!("settings.experimental.row.questionComposer.title"), None, Some(key!("settings.experimental.row.questionComposer.description")), "question answers composer dock redesign"),
     (Page::Experimental, "settings-new-code-mode-timeline", key!("settings.experimental.row.newCodeModeTimeline.title"), None, Some(key!("settings.experimental.row.newCodeModeTimeline.description")), "new code mode timeline flatten execute scripts tools"),
     (Page::Experimental, "settings-smooth-timeline", key!("rune.settings.experimental.row.smoothTimeline.title"), None, Some(key!("rune.settings.experimental.row.smoothTimeline.description")), "motion animation pending working queue steer tray delivery"),
+    (Page::Experimental, "settings-readability", key!("rune.settings.experimental.row.readability.title"), None, Some(key!("rune.settings.experimental.row.readability.description")), "readability contrast line width measure typography halation font"),
     (Page::Experimental, "settings-sidebar-organize", key!("settings.experimental.row.sidebarOrganize.title"), None, Some(key!("settings.experimental.row.sidebarOrganize.description")), "vertical side tabs projects recents organize sidebar"),
     (Page::Appearance, "settings-color-scheme", key!("settings.general.row.colorScheme.title"), None, None, "dark mode light mode system"),
     (Page::Appearance, "settings-theme", key!("settings.general.row.theme.title"), None, None, ""),

@@ -441,11 +441,7 @@ pub fn open_file_picker(host: &mut dyn FilesHost, query: &str, tx: &mut Tx) {
         ws.highlighted_filter_path = None;
         ws.narrow = ws.narrow.step(crate::narrow::NarrowFilesEvent::AllFiles);
     }
-    // PI-PATCH: the visible sidebar is the Luau file plugin's panel, whose filter is its own
-    // editor (`ctx:CreateEditor`), not `FilesPane.filter` — the plain `file:open` tab showed an
-    // empty filter. Ride the query on the launcher instance (`file:open:<query>`); the panel
-    // seeds its editor from it (plugins/file/panel.luau, same PI-PATCH).
-    let tab = format!("{}:{query}", super::data::OPEN_TAB_KEY);
-    host.open_side_tab(&sid, &tab, true, true, false, tx);
-    crate::ops::request_sidebar_file_search(host);
+    host.open_side_tab(&sid, super::data::OPEN_TAB_KEY, true, true, false, tx);
+    host.set_file_filter(query, true);
+    crate::ops::request_file_search(host, &sid, query);
 }

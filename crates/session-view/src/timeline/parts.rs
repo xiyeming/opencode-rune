@@ -5,7 +5,7 @@ use crate::TimelineHost;
 use crate::focus::FocusExt as _;
 use crate::fold::Fold;
 use crate::palette::Pal;
-use crate::style::{BUBBLE, INSTANT};
+use crate::style::INSTANT;
 pub use crate::style::{BUBBLE_MAX, markdown_style, markdown_tinted, markdown_with_highlights, readable};
 
 /// Where a prompt's bubble sits in its run (see `user_bubble`), and where it lays out.
@@ -119,7 +119,7 @@ pub fn user_bubble<S: TimelineHost>(s: &S, p: &Pal, session: &str, id: &str, bod
     let fill = if pending { p.layer1 } else { p.layer2 };
     let mut bubble = col()
         .key("bubble")
-        .max_w(BUBBLE_MAX)
+        .max_w(crate::style::bubble_max())
         .shrink()
         .px(12.0)
         .py(8.0)
@@ -140,8 +140,10 @@ pub fn user_bubble<S: TimelineHost>(s: &S, p: &Pal, session: &str, id: &str, bod
         );
     }
     let ink = if pending { p.muted } else { p.text };
-    // Mentions read as badges; a badge copies as its text.
-    let (shown, badges, links, paths) = crate::user_parts::bubble_badges(s, p, id, body);
+    // Mentions read as badges (copying as their text); plain http(s) URLs become clickable links
+    // (`packages/session-ui/src/message/message-content.tsx` `CurrentHighlightedText`,
+    // `packages/session-ui/src/components/message-part.css:195-213`).
+    let (shown, badges, spans, links, paths) = crate::user_parts::bubble_badges(s, p, id, body, ink);
     let highlights = if !pending { s.find_text_highlights(p, &format!("u-{id}")) } else { Vec::new() };
     // File and folder badges, and (when the prompt contains RTL text) the paths, calls, flags
     // and file names typed around them, each keep their own left-to-right order in the line.
@@ -155,7 +157,10 @@ pub fn user_bubble<S: TimelineHost>(s: &S, p: &Pal, session: &str, id: &str, bod
     } else {
         Vec::new()
     };
-    let mut words = text(shown.clone()).key(format!("text-{id}")).font(BUBBLE).color(ink).wrap_anywhere().pills(badges).text_highlights(highlights);
+    let mut words = text(shown.clone()).key(format!("text-{id}")).font(crate::style::bubble_font(p.dark)).color(ink).wrap_anywhere().pills(badges).text_highlights(highlights);
+    if !spans.is_empty() {
+        words = words.spans(spans);
+    }
     for r in paths.into_iter().chain(units) {
         words = words.isolate(r, rune::Direction::Ltr);
     }
@@ -163,19 +168,30 @@ pub fn user_bubble<S: TimelineHost>(s: &S, p: &Pal, session: &str, id: &str, bod
         for link in links {
             words = words.link(link);
         }
+        let msg_session = (!session.is_empty()).then(|| session.to_owned());
+        let msg_id = id.to_owned();
         words = words
             .on_link(|s: &mut S, link: &str, tx: &mut Tx| {
-                // A chip, not an address: a middle click on it does nothing.
-                if tx.button() == rune::PointerButton::Middle {
-                    return;
-                }
                 if let Some(sid) = crate::user_parts::session_of_link(link) {
-                    s.open_session(sid, tx);
+                    // A chip, not an address: a middle click on it does nothing.
+                    if tx.button() != rune::PointerButton::Middle {
+                        s.open_session(sid, tx);
+                    }
+                } else {
+                    tx.instant();
+                    s.open_link(link, tx);
                 }
             })
-            .on_link_secondary(|s: &mut S, link: &str, press, tx: &mut Tx| {
+            .on_link_secondary(move |s: &mut S, link: &str, press, tx: &mut Tx| {
                 if let Some(sid) = crate::user_parts::session_of_link(link) {
                     s.session_chip_menu(sid, press, tx);
+                } else if !s.reply_link_menu(link, press, tx) {
+                    let at = crate::images::menu::MenuAt {
+                        session: msg_session.clone().or_else(|| s.active_session_id().map(str::to_owned)),
+                        message: Some(msg_id.clone()),
+                        image: None,
+                    };
+                    s.context_menu(at, press, tx);
                 }
             });
     }
@@ -230,16 +246,22 @@ pub fn user_bubble<S: TimelineHost>(s: &S, p: &Pal, session: &str, id: &str, bod
 }
 
 /// Dedicated right-aligned "Pending" row rendered once below all undelivered steers
-/// (`RowContent::PendingFooter`), so new steers inserting above physically push it smoothly
-/// downward at 100% opacity without ever clipping or remounting it.
-pub fn pending_footer_row(p: &Pal) -> El {
-    row()
-        .key("pending-footer")
-        .w_full()
-        .pt(6.0)
-        .h(24.0)
-        .justify_end()
-        .child(text(opencode_i18n::t!("ui.message.pending")).key("pending").font(PROMPT_META).color(p.faint))
+/// (`RowContent::PendingFooter`). Gated by `Fades::pending_gate` via `Tx::launch_gated` so it
+/// stays invisible while any steer bubble is flying through its band and fades in smoothly the
+/// moment the bubble lands — matching `Working`'s calm, zero-collision discipline.
+pub fn pending_footer_row<S: TimelineHost>(s: &S, p: &Pal) -> El {
+    let label = text(opencode_i18n::t!("ui.message.pending")).key("pending").font(PROMPT_META).color(p.faint);
+    let label = if s.reduced_motion() {
+        label
+    } else {
+        label
+            .live_opacity(s.working_state().fades.binding_pending())
+            .transition(
+                rune::Transition::asymmetric(rune::Transition::none(), rune::Transition::opacity())
+                    .springs(rune::SpringPair::new(rune::Spring::NONE, rune::Spring::new(0.05, 0.0))),
+            )
+    };
+    row().key("pending-footer").w_full().pt(6.0).h(24.0).justify_end().child(label)
 }
 
 /// Whether `s` contains any right-to-left script character or bidi override/isolate mark

@@ -290,8 +290,7 @@ impl FilesHost for App {
         remove_open_tab: bool,
         tx: &mut Tx,
     ) {
-        // PI-PATCH: `file:open:<query>` is the picker too (prefix, not equality).
-        if !tab_key.starts_with(data::OPEN_TAB_KEY)
+        if tab_key != data::OPEN_TAB_KEY
             && self.workspace_panes.panel_sidebar.narrow_pane
                 == crate::plugin_host::native::sidebar::NarrowPane::Sidebar
         {
@@ -407,9 +406,7 @@ impl App {
         let reg = self.resolve_side_region()?;
         let act = reg.active.as_deref()?;
         let id = act.strip_prefix("file:")?;
-        // PI-PATCH: `open:<query>` is the picker too (the query rides the instance, see
-        // `code_paths::open_file_picker`).
-        if id == data::OPEN_TAB_ID || id.starts_with("open:") {
+        if id == data::OPEN_TAB_ID {
             Some((reg.view_session.clone(), None))
         } else {
             data::file_tab_path(id).map(|p| (reg.view_session.clone(), Some(p)))
